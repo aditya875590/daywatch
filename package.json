@@ -1,0 +1,9 @@
+{
+  "name": "daywatch-service-usage",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A daily operations dashboard for service usage",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node server.mjs", "test": "node --test" }
+}

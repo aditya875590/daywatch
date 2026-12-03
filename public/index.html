@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f6f8f5"><meta name="description" content="Daily service operations, reliability and reported spend.">
+  <title>Daywatch · Operations overview</title>
+  <link rel="icon" href="/mark.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css">
+  <script type="module" src="/dashboard.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to dashboard</a>
+<header class="mast"><div class="bar">
+  <a class="brand" href="/"><img src="/mark.svg" width="32" height="32" alt="">Daywatch</a>
+  <nav aria-label="Main"><a href="#overview" id="nav-overview" aria-current="page">Overview</a><a href="#notes" id="nav-notes">Data notes</a></nav>
+  <a class="source" id="source-link" href="/api/source" target="_blank" rel="noopener" aria-label="Source JSON"><span aria-hidden="true">{ }</span> Source JSON</a>
+</div></header>
+<main id="main" tabindex="-1">
+  <div class="dataset-bar">
+    <span class="dataset-name">Dataset <strong id="dataset-name">service-usage.json</strong></span>
+    <div class="dataset-actions"><button id="use-sample" type="button" hidden>Use sample</button>
+      <button id="open-upload" type="button" aria-haspopup="dialog">Upload JSON</button></div>
+  </div>
+  <p id="import-status" role="status" hidden></p>
+  <div id="feedback" role="status">Loading service usage…</div>
+  <button id="retry" hidden>Retry loading</button>
+  <section id="overview" hidden aria-labelledby="title">
+    <div class="titlebar"><div><h1 id="title">Operations overview</h1><p id="scope"></p></div>
+    <div class="controls"><label class="select-wrap"><span class="filter-icon" aria-hidden="true">☷</span><span class="sr">Service filter</span><select id="service"><option value="">All services</option></select></label>
+      <button class="border-button" id="open-dates" aria-haspopup="dialog"><span class="calendar-icon" aria-hidden="true"></span><span id="date-label">Date range</span></button></div></div>
+    <div class="metrics" id="metrics"></div>
+    <div class="analysis">
+      <section class="panel trend"><div class="panel-head"><div><h2>Usage trend</h2><p id="chart-subtitle">Daily totals</p></div>
+        <div class="segment" aria-label="Chart metric" role="group"><button data-metric="requests" aria-pressed="true">Requests</button><button data-metric="errorRate" aria-pressed="false">Error rate</button><button data-metric="spend" aria-pressed="false">Spend</button></div></div>
+        <div class="plot-wrap"><svg id="plot" aria-label="Daily usage trend"></svg></div>
+        <div class="plot-footer"><span class="legend"><i></i><span id="chart-legend">Daily requests</span></span><span id="chart-readout" aria-live="polite"></span></div>
+      </section>
+      <aside class="focus" aria-label="Operational insight"><div class="focus-head"><span class="signal-icon" aria-hidden="true">⌁</span> OPERATIONS WATCH</div><div id="insight"></div></aside>
+    </div>
+    <section class="panel services" aria-labelledby="services-title"><div class="panel-head"><div><h2 id="services-title">Service breakdown</h2><p>Ranked by failed requests</p></div>
+      <label class="search"><span class="magnifier" aria-hidden="true"></span><input id="search" type="search" aria-label="Search service table" placeholder="Find a service"></label></div>
+      <div class="table-scroll"><table><thead><tr><th scope="col">Service</th><th scope="col">Requests</th><th scope="col">Errors</th><th scope="col">Error rate</th><th scope="col" title="Highest observed daily p95 latency">Peak p95</th><th scope="col">Spend</th></tr></thead><tbody id="table-body"></tbody></table></div>
+      <p class="table-foot" id="table-foot"></p>
+    </section>
+  </section>
+  <section id="notes" hidden aria-labelledby="notes-title"><div class="titlebar"><div><h1 id="notes-title">Data notes</h1><p id="notes-scope"></p></div></div>
+    <section class="panel notes-panel"><h2>How to read the metrics</h2><dl>
+    <dt>Error rate</dt><dd>Total errors divided by total requests. An empty denominator displays a dash.</dd>
+    <dt>Reported spend</dt><dd>The sum of valid, nonnegative costs in US dollars. Missing and unverified costs are excluded.</dd>
+    <dt>Peak p95</dt><dd>The highest available daily regional p95. The source provides no request-level latency distribution.</dd>
+    <dt>Operations watch</dt><dd>Compares the final seven days of the selection with the preceding seven. Only services with observations for every expected region and day in both weeks qualify.</dd>
+    </dl></section>
+    <section class="panel notes-panel"><h2>Source observations</h2><p>Coverage assumes each service reports daily from each region seen in the file.</p><ul id="note-list"></ul><button id="more-notes" type="button" hidden>Show more observations</button></section>
+  </section>
+  <footer><span>Daywatch <b>/</b> Service operations</span><a href="#notes">Data handling notes</a></footer>
+</main>
+<dialog id="upload-dialog" aria-labelledby="upload-title">
+  <h2 id="upload-title">Analyze a usage file</h2>
+  <p>Choose a JSON array of daily service records, up to 2 MiB. Daywatch analyzes the file in this browser tab.</p>
+  <details class="upload-example"><summary>See the expected format</summary>
+    <pre>[{
+  "date": "2026-11-01",
+  "service": "payments-api",
+  "region": "ap-south-1",
+  "requests": 1000,
+  "errors": 12,
+  "p95_ms": 180,
+  "cost_usd": 2.40
+}]</pre>
+    <p>Latency and cost can be null or omitted. <a href="/api/source" download="service-usage.json">Download the sample JSON</a></p>
+  </details>
+  <label class="file-choice" for="usage-file">Usage JSON file</label>
+  <input id="usage-file" type="file" accept=".json,application/json">
+  <p id="upload-error" role="alert"></p>
+  <div class="dialog-actions"><button type="button" id="close-upload">Cancel</button><button type="button" class="apply" id="analyze-file" disabled>Analyze file</button></div>
+</dialog>
+<dialog id="dates"><form id="date-form"><h2>Date range</h2><p>Choose the days to include.</p><div class="presets"><button type="button" data-days="7">Last 7 days</button><button type="button" data-days="14">Last 14 days</button><button type="button" data-days="all">Full period</button></div>
+  <div class="date-fields"><label>Start date<input type="date" id="start" required></label><label>End date<input type="date" id="end" required></label></div>
+  <p role="alert" id="date-error"></p><div class="dialog-actions"><button type="button" id="cancel">Cancel</button><button class="apply" type="submit">Apply range</button></div>
+</form></dialog>
+</body></html>
