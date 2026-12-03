@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#f6f8f5"><meta name="description" content="Daily service operations, reliability and reported spend.">
-  <title>Daywatch · Operations overview</title>
+  <meta name="theme-color" content="#f7f8fc"><meta name="description" content="Daily service operations, reliability and reported spend.">
+  <title>Daywatch · Morning overview</title>
   <link rel="icon" href="/mark.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css">
   <script type="module" src="/dashboard.js"></script>
 </head>
@@ -12,42 +12,49 @@
 <header class="mast"><div class="bar">
   <a class="brand" href="/"><img src="/mark.svg" width="32" height="32" alt="">Daywatch</a>
   <nav aria-label="Main"><a href="#overview" id="nav-overview" aria-current="page">Overview</a><a href="#notes" id="nav-notes">Data notes</a></nav>
-  <a class="source" id="source-link" href="/api/source" target="_blank" rel="noopener" aria-label="Source JSON"><span aria-hidden="true">{ }</span> Source JSON</a>
+  <div class="dataset-actions"><button id="use-sample" type="button" hidden>Use sample</button>
+    <button id="open-upload" type="button" aria-haspopup="dialog"><span aria-hidden="true">↑</span> Upload JSON</button></div>
 </div></header>
 <main id="main" tabindex="-1">
-  <div class="dataset-bar">
-    <span class="dataset-name">Dataset <strong id="dataset-name">service-usage.json</strong></span>
-    <div class="dataset-actions"><button id="use-sample" type="button" hidden>Use sample</button>
-      <button id="open-upload" type="button" aria-haspopup="dialog">Upload JSON</button></div>
+  <div class="page-intro">
+    <div><p class="eyebrow">SERVICE OPERATIONS</p><h1 id="title">Morning overview</h1></div>
+    <div class="dataset-summary"><p class="reporting">Data through <strong id="reporting-date">—</strong></p>
+      <p class="dataset-name"><span id="dataset-name">service-usage.json</span><a class="source" id="source-link" href="/api/source" target="_blank" rel="noopener" aria-label="Source JSON">Source JSON ↗</a></p></div>
   </div>
   <p id="import-status" role="status" hidden></p>
   <div id="feedback" role="status">Loading service usage…</div>
   <button id="retry" hidden>Retry loading</button>
   <section id="overview" hidden aria-labelledby="title">
-    <div class="titlebar"><div><h1 id="title">Operations overview</h1><p id="scope"></p></div>
-    <div class="controls"><label class="select-wrap"><span class="filter-icon" aria-hidden="true">☷</span><span class="sr">Service filter</span><select id="service"><option value="">All services</option></select></label>
-      <button class="border-button" id="open-dates" aria-haspopup="dialog"><span class="calendar-icon" aria-hidden="true"></span><span id="date-label">Date range</span></button></div></div>
+    <div class="scopebar">
+      <div class="controls" role="group" aria-label="Dashboard filters" aria-describedby="scope-help"><span class="scope-label">Scope</span><label class="select-wrap"><span class="sr">Service filter</span><select id="service"><option value="">All services</option></select></label>
+        <button class="border-button" id="open-dates" aria-haspopup="dialog"><span class="calendar-icon" aria-hidden="true"></span><span id="date-label">Date range</span></button>
+        <button id="clear-filters" type="button" hidden>Clear filters</button></div>
+      <p id="scope"></p>
+      <p id="scope-help">Filters apply to the finding, metrics, chart and table.</p>
+    </div>
+    <aside class="focus" aria-label="Operational insight"><div class="focus-head"><span id="finding-status">Operations watch</span><span>WEEKLY COMPARISON</span></div><div id="insight"></div></aside>
     <div class="metrics" id="metrics"></div>
     <div class="analysis">
-      <section class="panel trend"><div class="panel-head"><div><h2>Usage trend</h2><p id="chart-subtitle">Daily totals</p></div>
+      <section class="panel trend" id="trend" tabindex="-1" aria-labelledby="trend-title"><div class="panel-head"><div><h2 id="trend-title">Usage trend</h2><p id="chart-subtitle">Daily totals</p></div>
         <div class="segment" aria-label="Chart metric" role="group"><button data-metric="requests" aria-pressed="true">Requests</button><button data-metric="errorRate" aria-pressed="false">Error rate</button><button data-metric="spend" aria-pressed="false">Spend</button></div></div>
-        <div class="plot-wrap"><svg id="plot" aria-label="Daily usage trend"></svg></div>
+        <div class="plot-wrap"><p id="chart-y-label" class="axis-label">Requests (count)</p><svg id="plot" aria-label="Daily usage trend"></svg><p class="axis-label axis-x">Date (UTC)</p></div>
         <div class="plot-footer"><span class="legend"><i></i><span id="chart-legend">Daily requests</span></span><span id="chart-readout" aria-live="polite"></span></div>
       </section>
-      <aside class="focus" aria-label="Operational insight"><div class="focus-head"><span class="signal-icon" aria-hidden="true">⌁</span> OPERATIONS WATCH</div><div id="insight"></div></aside>
     </div>
-    <section class="panel services" aria-labelledby="services-title"><div class="panel-head"><div><h2 id="services-title">Service breakdown</h2><p>Ranked by failed requests</p></div>
+    <section class="panel services" aria-labelledby="services-title"><div class="panel-head"><div><h2 id="services-title">Service breakdown</h2><p>Ranked by failed requests · <a href="#notes">Data-quality notes</a></p></div>
       <label class="search"><span class="magnifier" aria-hidden="true"></span><input id="search" type="search" aria-label="Search service table" placeholder="Find a service"></label></div>
-      <div class="table-scroll"><table><thead><tr><th scope="col">Service</th><th scope="col">Requests</th><th scope="col">Errors</th><th scope="col">Error rate</th><th scope="col" title="Highest observed daily p95 latency">Peak p95</th><th scope="col">Spend</th></tr></thead><tbody id="table-body"></tbody></table></div>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Service metrics, scroll horizontally for all columns"><table><thead><tr><th scope="col">Service</th><th scope="col">Requests</th><th scope="col" aria-sort="descending">Failed requests ↓</th><th scope="col">Error rate</th><th scope="col" title="Highest observed daily p95 latency">Peak p95</th><th scope="col">Spend (USD)</th></tr></thead><tbody id="table-body"></tbody></table></div>
       <p class="table-foot" id="table-foot"></p>
     </section>
   </section>
-  <section id="notes" hidden aria-labelledby="notes-title"><div class="titlebar"><div><h1 id="notes-title">Data notes</h1><p id="notes-scope"></p></div></div>
+  <section id="notes" hidden aria-labelledby="notes-title"><div class="titlebar"><div><h2 id="notes-title">Source quality</h2><p id="notes-scope"></p></div></div>
+    <section id="judgment" class="panel notes-panel" aria-labelledby="judgment-title" hidden></section>
     <section class="panel notes-panel"><h2>How to read the metrics</h2><dl>
     <dt>Error rate</dt><dd>Total errors divided by total requests. An empty denominator displays a dash.</dd>
     <dt>Reported spend</dt><dd>The sum of valid, nonnegative costs in US dollars. Missing and unverified costs are excluded.</dd>
     <dt>Peak p95</dt><dd>The highest available daily regional p95. The source provides no request-level latency distribution.</dd>
-    <dt>Operations watch</dt><dd>Compares the final seven days of the selection with the preceding seven. Only services with observations for every expected region and day in both weeks qualify.</dd>
+    <dt>Operations watch</dt><dd>Compares the final seven days of the selection with the preceding seven, using total errors / total requests in each window. Requires all expected region-days and nonzero traffic in both weeks. Ranks qualifying services by percentage-point rise; alphabetical order breaks ties. See the watch card for the triage thresholds. These are a heuristic, not an SLO or a statistical significance test.</dd>
+    <dt>Symptom versus cause</dt><dd>A higher error rate is an observed symptom. Deployments, dependencies and traffic mix are possible causes to check in logs; this export cannot establish a cause.</dd>
     </dl></section>
     <section class="panel notes-panel"><h2>Source observations</h2><p>Coverage assumes each service reports daily from each region seen in the file.</p><ul id="note-list"></ul><button id="more-notes" type="button" hidden>Show more observations</button></section>
   </section>

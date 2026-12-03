@@ -53,3 +53,31 @@ test('invalid input returns an error and unlisted files are inaccessible', async
   assert.equal((await exchange(server,'/api/usage','POST')).status,405);
   assert.equal((await exchange(server,'/server.mjs')).status,404);
 });
+
+test('API returns the reporting date, reconciled totals, priority evidence and matching service scope', async () => {
+  const server=createDashboardServer();
+  const meta=JSON.parse((await exchange(server,'/api/meta')).body);
+  assert.equal(meta.end,'2026-10-30');
+  assert.equal(meta.rawCount,241);
+  assert.equal(meta.usableCount,238);
+  assert.ok(meta.notes.some(n=>n.issue==='Conflicting observations' && n.date==='2026-10-19'));
+  const all=JSON.parse((await exchange(server,'/api/usage')).body);
+  assert.equal(all.totals.requests,44133921);
+  assert.equal(all.totals.errorRate,100*167073/44133921);
+  assert.equal(all.totals.spend,16616.27);
+  assert.equal(all.insight.service,'search');
+  assert.equal(all.insight.previous,100*13495/1605568);
+  assert.equal(all.insight.recent,100*42156/1564182);
+  assert.equal(all.insight.expectedErrors,13495/1605568*1564182);
+  assert.equal(all.insight.excessErrors,42156-all.insight.expectedErrors);
+  assert.deepEqual([all.insight.previousStart,all.insight.previousEnd,all.insight.recentStart,all.insight.end],
+    ['2026-10-17','2026-10-23','2026-10-24','2026-10-30']);
+  const filtered=JSON.parse((await exchange(server,'/api/usage?service=search')).body);
+  assert.equal(filtered.service,'search');
+  assert.deepEqual(filtered.services.map(s=>s.service),['search']);
+  assert.equal(filtered.totals.requests,6930654);
+  assert.equal(filtered.totals.errors,79002);
+  assert.equal(filtered.daily.length,30);
+  assert.equal(filtered.daily.at(-1).errorRate,100*9911/276439);
+  assert.equal(filtered.insight.service,'search');
+});

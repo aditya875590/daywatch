@@ -54,7 +54,7 @@ export function prepare(raw, { maxDays = Infinity, maxCoverage = Infinity } = {}
     if (!services.has(service)) services.set(service, new Set());
     services.get(service).add(region);
     if (versions.size > 1) {
-      note(date, service, region, 'Conflicting observations', 'Service names are case-insensitive. Excluded all differing versions of this key pending source confirmation.');
+      note(date, service, region, 'Conflicting observations', 'Service names are case-insensitive. Excluded all differing versions: the file gives no reliable way to assign this traffic. We did not relabel it as another service. Source confirmation is needed to recover it.');
       continue;
     }
     if (!countValid(row.requests) || !countValid(row.errors) || row.errors > row.requests) {
@@ -112,24 +112,41 @@ function byField(rows, field) {
   return groups;
 }
 
+// A transparent triage heuristic, not an SLO or statistical significance test.
+export const priorityRule = { minDelta: 0.1, minExcessErrors: 20 };
 function deterioration(series, byService, end, windowDays) {
-  if (windowDays < 14) return null;
+  const comparison = { ...priorityRule, eligible: 0, total: series.length, incomplete: [], noTraffic: [],
+    status: 'short', insight: null };
+  if (windowDays < 14) return comparison;
   const previousStart = shift(end, -13), recentStart = shift(end, -6);
+  Object.assign(comparison, { previousStart, previousEnd: shift(recentStart, -1), recentStart, end });
   let largest = null;
   for (const entry of series) {
     const range = (byService.get(entry.service) || []).filter(r => r.date >= previousStart);
     const previous = summarize(range.filter(r => r.date < recentStart));
     const recent = summarize(range.filter(r => r.date >= recentStart));
     const expected = entry.regions.length * 7;
-    if (previous.observed !== expected || recent.observed !== expected ||
-      previous.errorRate === null || recent.errorRate === null) continue;
+    if (previous.observed !== expected || recent.observed !== expected) {
+      comparison.incomplete.push(entry.service);
+      continue;
+    }
+    if (previous.errorRate === null || recent.errorRate === null) {
+      comparison.noTraffic.push(entry.service);
+      continue;
+    }
+    comparison.eligible++;
     const delta = recent.errorRate - previous.errorRate;
-    if (delta > 0 && (!largest || delta > largest.delta)) {
+    const expectedErrors = previous.errors / previous.requests * recent.requests;
+    const excessErrors = recent.errors - expectedErrors;
+    if (delta + 1e-12 >= priorityRule.minDelta && excessErrors + 1e-9 >= priorityRule.minExcessErrors &&
+      (!largest || delta > largest.delta || (delta === largest.delta && entry.service < largest.service))) {
       largest = { service: entry.service, previous: previous.errorRate, recent: recent.errorRate, delta,
+        previousErrors: previous.errors, previousRequests: previous.requests,
+        recentErrors: recent.errors, recentRequests: recent.requests, expectedErrors, excessErrors, expected,
         previousStart, previousEnd: shift(recentStart, -1), recentStart, end };
     }
   }
-  return largest;
+  return { ...comparison, insight: largest, status: largest ? 'priority' : comparison.eligible ? 'stable' : 'unavailable' };
 }
 
 export function dashboard(data, { service = '', start = data.meta.start, end = data.meta.end } = {}) {
@@ -145,8 +162,9 @@ export function dashboard(data, { service = '', start = data.meta.start, end = d
     const regions = locations.map(p => p.region);
     return { service: name, regions, expected: calendar.length * regions.length, ...summarize(byService.get(name) || []) };
   }).sort((a, b) => (b.errors ?? -1) - (a.errors ?? -1) || a.service.localeCompare(b.service));
+  const { insight, ...comparison } = deterioration(services, byService, end, calendar.length);
   return { start, end, service, expected: calendar.length * pairs.length, regionCount: new Set(pairs.map(p => p.region)).size,
     totals: summarize(rows), services,
     daily: calendar.map(date => ({ date, expected: pairs.length, ...summarize(byDate.get(date) || []) })),
-    insight: deterioration(services, byService, end, calendar.length) };
+    insight, comparison };
 }

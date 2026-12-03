@@ -2,8 +2,25 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseUpload } from '../public/import-usage.js';
 import { dashboard } from '../public/usage.js';
+import { readFileSync } from 'node:fs';
 
 const row = { date:'2027-02-01', service:'Export', region:'eu', requests:120, errors:6, cost_usd:1.25 };
+
+test('booking verification fixture derives the requested rates and priority after import', () => {
+  const text=readFileSync(new URL('../e2e/fixtures/daywatch-verification.json',import.meta.url),'utf8');
+  const prepared=parseUpload(text), result=dashboard(prepared);
+  assert.deepEqual(prepared.meta.services,['booking-api','cache-worker']);
+  assert.equal(prepared.meta.end,'2026-11-14');
+  assert.equal(result.insight.service,'booking-api');
+  assert.equal(result.insight.previous,0.5);
+  assert.equal(result.insight.recent,3);
+  assert.equal(result.insight.delta,2.5);
+  assert.equal(result.insight.previousErrors,70);
+  assert.equal(result.insight.recentErrors,420);
+  assert.equal(result.insight.recentRequests,14000);
+  assert.equal(result.totals.requests,42000);
+  assert.equal(result.totals.errors,504);
+});
 
 test('imports new dates and services, applies cleaning and recalculates every filter', () => {
   const other = {...row, date:'2027-02-02', service:'Worker', errors:0, cost_usd:null};
